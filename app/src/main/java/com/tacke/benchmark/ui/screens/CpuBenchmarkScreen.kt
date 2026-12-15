@@ -166,11 +166,24 @@ fun CpuBenchmarkScreen(
         }
 
         if (uiState.showSearchSheet) {
+            val otherProject = CpuBenchmarkProject.entries.firstOrNull {
+                it != uiState.selectedProject
+            }
+            val hasLoadError = uiState.errorMessage != null
             SearchSheet(
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 title = "选择处理器",
                 placeholder = "输入处理器型号 (e.g., 14900K, Ryzen 9 7950X)",
-                emptyText = if (uiState.errorMessage != null) "数据加载失败，请点击下方重试" else "未找到匹配的处理器",
+                emptyText = if (hasLoadError) "数据加载失败，请点击下方重试" else "未找到匹配的处理器",
+                emptyHint = if (!hasLoadError && otherProject != null) {
+                    "当前为 ${uiState.selectedProject.title} 数据，未收录该处理器。可尝试切换测试项目查看 ${otherProject.title} 数据。"
+                } else null,
+                emptyActionLabel = if (!hasLoadError && otherProject != null) {
+                    "切换到 ${otherProject.title}"
+                } else null,
+                onEmptyAction = if (!hasLoadError && otherProject != null) {
+                    { viewModel.selectProject(otherProject) }
+                } else null,
                 query = uiState.searchQuery,
                 results = uiState.searchResults,
                 isSearching = uiState.isSearching,

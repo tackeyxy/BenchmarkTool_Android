@@ -3,7 +3,7 @@
 ![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android)
 ![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin)
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose)
-![Version](https://img.shields.io/badge/Version-1.0.2-blue)
+![Version](https://img.shields.io/badge/Version-1.0.3-blue)
 
 **3DMark GPU 性能排行榜 & 基准测试分数查询工具** | 3DMark GPU Performance Ranking & Benchmark Score Query Tool
 
@@ -17,7 +17,8 @@
 
 | 版本 | 说明 |
 |------|------|
-| [v1.0.2](https://github.com/tackeyxy/BenchmarkTool_Android/releases/tag/v1.0.2) | 支持 Cinebench 2024/2026 切换，修复 CPU 页崩溃（当前） |
+| [v1.0.3](https://github.com/tackeyxy/BenchmarkTool_Android/releases/tag/v1.0.3) | 修复部分 GPU 对比项目数据不全导致闪退，CPU 搜索无结果时提示切换测试项目（当前） |
+| [v1.0.2](https://github.com/tackeyxy/BenchmarkTool_Android/releases/tag/v1.0.2) | 支持 Cinebench 2024/2026 切换，修复 CPU 页崩溃 |
 
 安装要求：Android 7.0 (API 24) 及以上。
 
@@ -155,6 +156,13 @@ Release 构建开启了 R8 混淆与资源压缩，混淆映射位于 `app/build
 ---
 
 ## 更新日志 | Changelog
+
+### v1.0.3
+- 修复部分 3DMark 测试项目（如 Speed Way、Solar Bay Extreme 等）缺少成绩导致 GPU 对比页面闪退的问题
+- 显卡对比中缺失的最高分/中位分显示为「-」，不再使用无效数据参与计算
+- 所选测试项目暂无显卡成绩时给出提示，可切换其他测试项目
+- CPU 基准测试搜索不到处理器型号时提示可切换测试项目，并支持一键切换 Cinebench 2026 / 2024
+- 更新 Gradle / Android Gradle Plugin / Kotlin 构建工具链
 
 ### v1.0.2
 - 新增 Cinebench 2024 / 2026 数据集切换，默认 Cinebench 2026

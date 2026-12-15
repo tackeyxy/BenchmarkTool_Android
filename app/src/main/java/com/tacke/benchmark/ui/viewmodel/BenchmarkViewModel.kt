@@ -130,8 +130,25 @@ class BenchmarkViewModel : ViewModel() {
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingScores = true, errorMessage = null) }
-            val scores = hardwareList.map { repository.getBenchmarkScores(scoreType, it.idInt).getOrNull() }
-            _uiState.update { it.copy(benchmarkScores = scores, isLoadingScores = false) }
+            val scores = hardwareList.map { hardware ->
+                // 单项接口异常不应让整个协程崩溃，失败时记为 null。
+                runCatching {
+                    repository.getBenchmarkScores(scoreType, hardware.idInt).getOrNull()
+                }.getOrNull()
+            }
+            val missingCount = scores.count { it == null }
+            val message = when {
+                missingCount == scores.size -> "${scoreType.displayName} 暂无该显卡成绩，请切换其他测试项目"
+                missingCount > 0 -> "部分显卡在 ${scoreType.displayName} 暂无成绩"
+                else -> null
+            }
+            _uiState.update {
+                it.copy(
+                    benchmarkScores = scores,
+                    isLoadingScores = false,
+                    errorMessage = message
+                )
+            }
         }
     }
 

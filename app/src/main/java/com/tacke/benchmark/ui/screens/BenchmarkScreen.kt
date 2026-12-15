@@ -146,7 +146,7 @@ fun BenchmarkScreen(viewModel: BenchmarkViewModel = viewModel()) {
                 }
             }
 
-            if (uiState.benchmarkScores.isNotEmpty() && uiState.benchmarkScores.any { it != null }) {
+            if (uiState.benchmarkScores.isNotEmpty() && uiState.benchmarkScores.any { it?.hasAnyScore == true }) {
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     ScoreDashboard(
@@ -578,13 +578,13 @@ private fun ScoreDashboard(
                 ) {
                     BigScoreCard(
                         label = "最高分",
-                        score = s.maxScore,
+                        score = s.validMaxScore,
                         gradient = listOf(GradientStart, GradientEnd),
                         modifier = Modifier.weight(1f)
                     )
                     BigScoreCard(
                         label = "中位分",
-                        score = s.medianScore,
+                        score = s.validMedianScore,
                         gradient = listOf(Secondary, Secondary.copy(alpha = 0.5f)),
                         modifier = Modifier.weight(1f)
                     )
@@ -597,29 +597,38 @@ private fun ScoreDashboard(
             CompareSection(
                 label = "最高分数",
                 h1 = hardware.getOrNull(0),
-                s1 = score1?.maxScore,
+                s1 = score1?.validMaxScore,
                 h2 = hardware.getOrNull(1),
-                s2 = score2?.maxScore
+                s2 = score2?.validMaxScore
             )
             Spacer(modifier = Modifier.height(16.dp))
             CompareSection(
                 label = "中位分数",
                 h1 = hardware.getOrNull(0),
-                s1 = score1?.medianScore,
+                s1 = score1?.validMedianScore,
                 h2 = hardware.getOrNull(1),
-                s2 = score2?.medianScore
+                s2 = score2?.validMedianScore
             )
         }
     }
 }
 
+private fun Number.isValidScore(): Boolean {
+    val value = toDouble()
+    return value.isFinite() && value > 0.0
+}
+
+private fun Number.toScoreText(): String =
+    if (this is Double) String.format("%,.0f", this) else String.format("%,d", toInt())
+
 @Composable
 private fun BigScoreCard(
     label: String,
-    score: Number,
+    score: Number?,
     gradient: List<Color>,
     modifier: Modifier = Modifier
 ) {
+    val displayScore = score?.takeIf { it.isValidScore() }
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
@@ -652,8 +661,7 @@ private fun BigScoreCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (score is Double) String.format("%,.0f", score)
-                        else String.format("%,d", score),
+                    text = displayScore?.toScoreText() ?: "-",
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 28.sp
@@ -680,12 +688,14 @@ private fun CompareSection(
     h2: SearchItem?,
     s2: Number?
 ) {
-    val score1 = (s1?.toFloat() ?: 0f)
-    val score2 = (s2?.toFloat() ?: 0f)
-    val maxScore = maxOf(score1, score2).coerceAtLeast(1f)
-    val ratio1 = score1 / maxScore
-    val ratio2 = score2 / maxScore
-    val pct = if (score1 != 0f) ((score2 - score1) / score1) * 100 else 0f
+    val score1 = s1?.toFloat()?.takeIf { it.isFinite() && it > 0f } ?: 0f
+    val score2 = s2?.toFloat()?.takeIf { it.isFinite() && it > 0f } ?: 0f
+    val maxScore = maxOf(score1, score2).takeIf { it.isFinite() && it > 0f } ?: 1f
+    val ratio1 = if (score1 > 0f) (score1 / maxScore).coerceIn(0f, 1f) else 0f
+    val ratio2 = if (score2 > 0f) (score2 / maxScore).coerceIn(0f, 1f) else 0f
+    val pct = if (score1 > 0f && score2 > 0f) {
+        (((score2 - score1) / score1) * 100f).takeIf { it.isFinite() } ?: 0f
+    } else 0f
 
     Column {
         Text(
@@ -709,18 +719,21 @@ private fun CompareBar(
     color: Color,
     percentageDiff: Float = 0f
 ) {
+    val safeRatio = ratio.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    val safeDiff = percentageDiff.takeIf { it.isFinite() } ?: 0f
+    val displayScore = score?.takeIf { it.isValidScore() }
     val animRatio by animateFloatAsState(
-        targetValue = ratio.coerceIn(0f, 1f),
+        targetValue = safeRatio,
         animationSpec = tween(600),
         label = "barRatio"
     )
-    val pctText = if (percentageDiff != 0f) {
-        val sign = if (percentageDiff > 0) "+" else ""
-        String.format("%s%.1f%%", sign, percentageDiff)
+    val pctText = if (safeDiff != 0f) {
+        val sign = if (safeDiff > 0) "+" else ""
+        String.format("%s%.1f%%", sign, safeDiff)
     } else ""
     val pctColor = when {
-        percentageDiff < 0 -> com.tacke.benchmark.ui.theme.NegativeDelta
-        percentageDiff > 0 -> PositiveDelta
+        safeDiff < 0 -> com.tacke.benchmark.ui.theme.NegativeDelta
+        safeDiff > 0 -> PositiveDelta
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -765,10 +778,7 @@ private fun CompareBar(
             horizontalAlignment = Alignment.End
         ) {
             Text(
-                if (score != null) {
-                    if (score is Double) String.format("%,.0f", score)
-                    else String.format("%,d", score.toInt())
-                } else "-",
+                displayScore?.toScoreText() ?: "-",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 16.sp
@@ -782,14 +792,14 @@ private fun CompareBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (percentageDiff > 0) {
+                    if (safeDiff > 0) {
                         Icon(
                             Icons.Default.ArrowUpward,
                             contentDescription = null,
                             tint = pctColor,
                             modifier = Modifier.size(12.dp)
                         )
-                    } else if (percentageDiff < 0) {
+                    } else if (safeDiff < 0) {
                         Icon(
                             Icons.Default.ArrowDownward,
                             contentDescription = null,
